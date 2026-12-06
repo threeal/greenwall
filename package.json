@@ -35,11 +35,15 @@
     "wrangler": "^4.135.0"
   },
   "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.28.13",
+      "onFail": "download"
+    },
     "runtime": {
       "name": "node",
       "version": "^24.22.3",
       "onFail": "download"
     }
-  },
-  "packageManager": "pnpm@11.28.13"
+  }
 }
