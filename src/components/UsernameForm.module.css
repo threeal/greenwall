@@ -1,6 +1,7 @@
 .form {
   display: flex;
   gap: 8px;
+  max-width: 100%;
 }
 
 .input {
@@ -8,7 +9,8 @@
   border-radius: 6px;
   background-color: var(--color-input-bg);
   padding: 5px 12px;
-  min-width: 240px;
+  width: 240px;
+  min-width: 0;
   color: var(--color-input-fg);
   font-size: 14px;
   line-height: 20px;
@@ -21,6 +23,7 @@
 }
 
 .button {
+  flex-shrink: 0;
   cursor: pointer;
   border: 1px solid var(--color-submit-border);
   border-radius: 6px;
