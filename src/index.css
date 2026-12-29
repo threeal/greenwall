@@ -174,8 +174,11 @@ body {
 }
 
 #root {
+  --page-padding: 2rem;
+
   margin: 0 auto;
-  padding: 2rem;
+  padding: var(--page-padding);
+  min-width: 0;
   max-width: 1280px;
   text-align: center;
 }

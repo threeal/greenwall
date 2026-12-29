@@ -151,6 +151,89 @@ test("attaches a tooltip describing the day to a cell", async () => {
   ).not.toBeNull();
 });
 
+/**
+ * Gets the tooltip shown over the grid.
+ * @returns The tooltip element, or null when none is shown.
+ */
+function shownTooltip() {
+  return document.querySelector<HTMLElement>(`.${styles.tooltip}`);
+}
+
+test("shows a cell's tooltip while it is hovered", async () => {
+  const contributions: ContributionDay[] = [
+    { date: "2026-08-24", count: 10, level: 3 },
+  ];
+  const screen = await render(
+    <ContributionsGrid contributions={contributions} today={TODAY} />,
+  );
+  const cell = screen.getByRole("gridcell", {
+    name: "10 contributions on August 24th.",
+  });
+
+  await cell.hover();
+  await expect
+    .poll(() => shownTooltip()?.textContent)
+    .toBe("10 contributions on August 24th.");
+
+  await cell.unhover();
+  await expect.poll(shownTooltip).toBeNull();
+});
+
+test("shows a cell's tooltip while it has focus", async () => {
+  await render(<ContributionsGrid contributions={[]} today={TODAY} />);
+
+  await userEvent.keyboard("{Tab}");
+  await expect
+    .poll(() => shownTooltip()?.textContent)
+    .toBe("No contributions on August 24th.");
+
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect
+    .poll(() => shownTooltip()?.textContent)
+    .toBe("No contributions on August 17th.");
+
+  await userEvent.keyboard("{Tab}");
+  await expect.poll(shownTooltip).toBeNull();
+});
+
+test("keeps a tooltip within the screen for a cell at its edge", async () => {
+  const contributions: ContributionDay[] = [
+    { date: "2025-08-24", count: 1, level: 1 }, // the grid's first day
+    { date: "2026-08-24", count: 5, level: 3 },
+  ];
+  const screen = await render(
+    <ContributionsGrid contributions={contributions} today={TODAY} />,
+  );
+  const tooltipRect = async (name: string) => {
+    await screen.getByRole("gridcell", { name }).hover();
+    await expect.poll(() => shownTooltip()?.textContent).toBe(name);
+    return shownTooltip()?.getBoundingClientRect();
+  };
+
+  const last = await tooltipRect("5 contributions on August 24th.");
+  expect(last?.right).toBeLessThanOrEqual(window.innerWidth - 8);
+
+  const first = await tooltipRect("1 contribution on August 24th.");
+  expect(first?.left).toBeGreaterThanOrEqual(8);
+});
+
+test("moves a tooltip along with its cell as the grid scrolls", async () => {
+  const screen = await render(
+    <ContributionsGrid contributions={[]} today={TODAY} />,
+  );
+  // Keeps the pointer off the grid, or scrolling would hover whichever cell moves under it.
+  await screen.getByText("Less").hover();
+  const cellCenter = () =>
+    parseFloat(shownTooltip()?.style.getPropertyValue("--cell-center") ?? "");
+
+  await userEvent.keyboard("{Tab}");
+  await expect.poll(shownTooltip).not.toBeNull();
+  const before = cellCenter();
+
+  document.querySelector(`.${styles.scroller}`)?.scrollBy(-50, 0);
+  await expect.poll(cellCenter).toBe(before + 50);
+});
+
 test("exposes the grid to screen readers by weekday, with each cell named after its tooltip", async () => {
   const contributions: ContributionDay[] = [
     { date: "2026-08-24", count: 10, level: 3 },

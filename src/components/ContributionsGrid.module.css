@@ -6,8 +6,32 @@
   display: inline-flex;
   flex-direction: column;
   gap: 6px;
+  max-width: 100%;
   color: var(--color-fg-muted);
   font-size: 12px;
+}
+
+/* Reversed so that, once the grid overflows, it starts scrolled to the most recent week. It reaches
+   across the page's padding to the screen's edges, while the grid keeps that padding inside it, so
+   the grid lines up with the page's padding when scrolled to either end. */
+.scroller {
+  display: flex;
+  flex-direction: row-reverse;
+  margin-inline: calc(-1 * var(--page-padding));
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-inline: var(--page-padding);
 }
 
 .monthLabels {
@@ -52,22 +76,25 @@
   height: var(--cell-size);
 }
 
-.cell[data-tooltip] {
-  position: relative;
-}
-
-.cell[data-tooltip]:hover::after,
-.cell[data-tooltip]:focus-visible::after {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+/* Centered above its cell, unless that would take it within 8px of either side of the screen, where
+   it shifts inward instead. */
+.tooltip {
+  position: fixed;
+  top: var(--cell-top);
+  left: var(--cell-center);
+  transform: translate(
+    clamp(
+      calc(8px - var(--cell-center)),
+      -50%,
+      calc(100vw - 8px - var(--cell-center) - 100%)
+    ),
+    calc(-100% - 6px)
+  );
   z-index: 1;
   border-radius: 6px;
   background-color: var(--color-tooltip-bg);
   padding: 4px 8px;
   pointer-events: none;
-  content: attr(data-tooltip) / "";
   color: var(--color-tooltip-fg);
   white-space: nowrap;
 }
@@ -94,7 +121,14 @@
 
 .legend {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.scale {
+  display: flex;
   align-items: center;
   gap: 4px;
 }

@@ -1,4 +1,10 @@
-import { useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useReducer,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import type { ContributionDay } from "../types.ts";
 import styles from "./ContributionsGrid.module.css";
 
@@ -148,8 +154,42 @@ function levelClass(level: 0 | 1 | 2 | 3 | 4) {
 }
 
 /**
+ * Renders a cell's tooltip above it, kept within the screen and following the cell as the page or grid scrolls.
+ * @param props - The component props.
+ * @param props.cell - The cell the tooltip describes.
+ * @param props.text - The tooltip's text.
+ * @returns The tooltip element.
+ */
+function Tooltip({ cell, text }: { cell: HTMLElement; text: string }) {
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
+
+  useEffect(() => {
+    window.addEventListener("scroll", rerender, { capture: true });
+    window.addEventListener("resize", rerender);
+    return () => {
+      window.removeEventListener("scroll", rerender, { capture: true });
+      window.removeEventListener("resize", rerender);
+    };
+  }, []);
+
+  const rect = cell.getBoundingClientRect();
+  const position = {
+    "--cell-center": `${String(rect.left + rect.width / 2)}px`,
+    "--cell-top": `${String(rect.top)}px`,
+  } as CSSProperties;
+
+  return (
+    <div className={styles.tooltip} style={position} aria-hidden="true">
+      {text}
+    </div>
+  );
+}
+
+/**
  * Renders a GitHub-style contributions grid with month and day labels and a legend.
  * The grid is a table with a row per weekday, and its cells can be moved between with the arrow keys.
+ * On screens too narrow for it, the grid scrolls sideways, starting at the most recent week.
+ * Hovering or focusing a cell shows a tooltip describing its day.
  * @param props - The component props.
  * @param props.contributions - The contribution days to display.
  * @param props.today - The last day shown on the grid.
@@ -167,6 +207,7 @@ export default function ContributionsGrid({
 }) {
   const { weeks, monthLabels, total } = buildGrid(contributions, today);
   const [focused, setFocused] = useState<{ column: number; row: number }>();
+  const [tooltip, setTooltip] = useState<{ cell: HTMLElement; text: string }>();
   const current = focused ?? {
     column: weeks.length - 1,
     row: weeks[weeks.length - 1].length - 1,
@@ -189,65 +230,88 @@ export default function ContributionsGrid({
 
   return (
     <div className={styles.wrapper}>
-      <div className={styles.monthLabels} aria-hidden="true">
-        {monthLabels.map(({ column, text }) => (
-          <span key={column} style={{ gridColumnStart: column + 1 }}>
-            {text}
-          </span>
-        ))}
+      <div className={styles.scroller}>
+        <div className={styles.grid}>
+          <div className={styles.monthLabels} aria-hidden="true">
+            {monthLabels.map(({ column, text }) => (
+              <span key={column} style={{ gridColumnStart: column + 1 }}>
+                {text}
+              </span>
+            ))}
+          </div>
+          <table
+            className={styles.cells}
+            role="grid"
+            aria-readonly="true"
+            aria-label="Contributions"
+            onKeyDown={handleKeyDown}
+          >
+            <tbody>
+              {WEEKDAYS.map((weekday, row) => (
+                <tr key={weekday}>
+                  <th scope="row" className={styles.dayLabel}>
+                    <span className={styles.srOnly}>{weekday}</span>
+                    {row % 2 === 1 && (
+                      <span className={styles.dayLabelText} aria-hidden="true">
+                        {weekday.slice(0, 3)}
+                      </span>
+                    )}
+                  </th>
+                  {weeks
+                    .filter((week) => row < week.length)
+                    .map((week, column) => {
+                      const cell = week[row];
+                      const isCurrent =
+                        column === current.column && row === current.row;
+                      return (
+                        <td
+                          key={cell.date}
+                          className={levelClass(cell.level)}
+                          data-tooltip={cell.tooltip}
+                          tabIndex={isCurrent ? 0 : -1}
+                          onMouseEnter={(event) => {
+                            setTooltip({
+                              cell: event.currentTarget,
+                              text: cell.tooltip,
+                            });
+                          }}
+                          onMouseLeave={() => {
+                            setTooltip(undefined);
+                          }}
+                          onFocus={(event) => {
+                            setFocused({ column, row });
+                            setTooltip({
+                              cell: event.currentTarget,
+                              text: cell.tooltip,
+                            });
+                          }}
+                          onBlur={() => {
+                            setTooltip(undefined);
+                          }}
+                        >
+                          <span className={styles.srOnly}>{cell.tooltip}</span>
+                        </td>
+                      );
+                    })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <table
-        className={styles.cells}
-        role="grid"
-        aria-readonly="true"
-        aria-label="Contributions"
-        onKeyDown={handleKeyDown}
-      >
-        <tbody>
-          {WEEKDAYS.map((weekday, row) => (
-            <tr key={weekday}>
-              <th scope="row" className={styles.dayLabel}>
-                <span className={styles.srOnly}>{weekday}</span>
-                {row % 2 === 1 && (
-                  <span className={styles.dayLabelText} aria-hidden="true">
-                    {weekday.slice(0, 3)}
-                  </span>
-                )}
-              </th>
-              {weeks
-                .filter((week) => row < week.length)
-                .map((week, column) => {
-                  const cell = week[row];
-                  const isCurrent =
-                    column === current.column && row === current.row;
-                  return (
-                    <td
-                      key={cell.date}
-                      className={levelClass(cell.level)}
-                      data-tooltip={cell.tooltip}
-                      tabIndex={isCurrent ? 0 : -1}
-                      onFocus={() => {
-                        setFocused({ column, row });
-                      }}
-                    >
-                      <span className={styles.srOnly}>{cell.tooltip}</span>
-                    </td>
-                  );
-                })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
       <div className={styles.legend}>
         {showTotal && (
           <span className={styles.total}>{describeTotal(total)}</span>
         )}
-        <span>Less</span>
-        {LEVELS.map((level) => (
-          <div key={level} className={levelClass(level)} />
-        ))}
-        <span>More</span>
+        <div className={styles.scale}>
+          <span>Less</span>
+          {LEVELS.map((level) => (
+            <div key={level} className={levelClass(level)} />
+          ))}
+          <span>More</span>
+        </div>
       </div>
+      {tooltip && <Tooltip cell={tooltip.cell} text={tooltip.text} />}
     </div>
   );
 }
