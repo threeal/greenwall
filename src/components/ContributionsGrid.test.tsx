@@ -223,15 +223,39 @@ test("moves a tooltip along with its cell as the grid scrolls", async () => {
   );
   // Keeps the pointer off the grid, or scrolling would hover whichever cell moves under it.
   await screen.getByText("Less").hover();
-  const cellCenter = () =>
-    parseFloat(shownTooltip()?.style.getPropertyValue("--cell-center") ?? "");
+  const tooltipLeft = () => shownTooltip()?.getBoundingClientRect().left;
 
-  await userEvent.keyboard("{Tab}");
-  await expect.poll(shownTooltip).not.toBeNull();
-  const before = cellCenter();
+  // Focuses a cell away from the screen's sides, where the tooltip would stop moving to stay inside.
+  await userEvent.keyboard(`{Tab}${"{ArrowLeft}".repeat(15)}`);
+  await expect
+    .poll(() => shownTooltip()?.textContent)
+    .toBe("No contributions on May 11th.");
+  const before = tooltipLeft() ?? NaN;
 
   document.querySelector(`.${styles.scroller}`)?.scrollBy(-50, 0);
-  await expect.poll(cellCenter).toBe(before + 50);
+  await expect.poll(tooltipLeft).toBe(before + 50);
+});
+
+test("opens a tooltip below its cell when there is no room above it", async () => {
+  const screen = await render(
+    <ContributionsGrid contributions={[]} today={TODAY} />,
+  );
+  const rects = async (name: string) => {
+    const cell = screen.getByRole("gridcell", { name });
+    await cell.hover();
+    await expect.poll(() => shownTooltip()?.textContent).toBe(name);
+    return {
+      cell: cell.element().getBoundingClientRect(),
+      tooltip: shownTooltip()?.getBoundingClientRect(),
+    };
+  };
+
+  // The grid sits at the top of the frame, leaving no room above its first row.
+  const top = await rects("No contributions on August 23rd.");
+  expect(top.tooltip?.top).toBeGreaterThan(top.cell.bottom);
+
+  const bottom = await rects("No contributions on August 22nd.");
+  expect(bottom.tooltip?.bottom).toBeLessThan(bottom.cell.top);
 });
 
 test("exposes the grid to screen readers by weekday, with each cell named after its tooltip", async () => {

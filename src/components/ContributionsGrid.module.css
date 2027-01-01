@@ -76,20 +76,8 @@
   height: var(--cell-size);
 }
 
-/* Centered above its cell, unless that would take it within 8px of either side of the screen, where
-   it shifts inward instead. */
 .tooltip {
   position: fixed;
-  top: var(--cell-top);
-  left: var(--cell-center);
-  transform: translate(
-    clamp(
-      calc(8px - var(--cell-center)),
-      -50%,
-      calc(100vw - 8px - var(--cell-center) - 100%)
-    ),
-    calc(-100% - 6px)
-  );
   z-index: 1;
   border-radius: 6px;
   background-color: var(--color-tooltip-bg);
