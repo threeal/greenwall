@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useReducer,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useReducer, useState, type KeyboardEvent } from "react";
 import type { ContributionDay } from "../types.ts";
 import styles from "./ContributionsGrid.module.css";
 
@@ -153,8 +147,15 @@ function levelClass(level: 0 | 1 | 2 | 3 | 4) {
   return `${styles.cell} ${classes[level]}`;
 }
 
+/** The space between a tooltip and its cell. */
+const TOOLTIP_GAP = 6;
+
+/** The least space a tooltip keeps from the edges of the screen. */
+const TOOLTIP_MARGIN = 8;
+
 /**
- * Renders a cell's tooltip above it, kept within the screen and following the cell as the page or grid scrolls.
+ * Renders a cell's tooltip, kept within the screen and following the cell as the page or grid scrolls.
+ * The tooltip is centered above the cell, shifting inward near the screen's sides, and opens below the cell when there's no room above it.
  * @param props - The component props.
  * @param props.cell - The cell the tooltip describes.
  * @param props.text - The tooltip's text.
@@ -173,13 +174,28 @@ function Tooltip({ cell, text }: { cell: HTMLElement; text: string }) {
   }, []);
 
   const rect = cell.getBoundingClientRect();
-  const position = {
-    "--cell-center": `${String(rect.left + rect.width / 2)}px`,
-    "--cell-top": `${String(rect.top)}px`,
-  } as CSSProperties;
 
   return (
-    <div className={styles.tooltip} style={position} aria-hidden="true">
+    <div
+      ref={(tooltip) => {
+        if (!tooltip) return;
+        const center = rect.left + rect.width / 2;
+        const maxLeft =
+          document.documentElement.clientWidth -
+          TOOLTIP_MARGIN -
+          tooltip.offsetWidth;
+        const left = Math.max(
+          TOOLTIP_MARGIN,
+          Math.min(center - tooltip.offsetWidth / 2, maxLeft),
+        );
+        const above = rect.top - TOOLTIP_GAP - tooltip.offsetHeight;
+        const top = above < TOOLTIP_MARGIN ? rect.bottom + TOOLTIP_GAP : above;
+        tooltip.style.left = `${String(left)}px`;
+        tooltip.style.top = `${String(top)}px`;
+      }}
+      className={styles.tooltip}
+      aria-hidden="true"
+    >
       {text}
     </div>
   );
